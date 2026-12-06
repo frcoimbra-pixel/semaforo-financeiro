@@ -4,19 +4,42 @@
       <stop offset="0" stop-color="#D4644B"/>
       <stop offset="1" stop-color="#A8432F"/>
     </linearGradient>
+    <radialGradient id="prato" cx="0.5" cy="0.45" r="0.55">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#EDE3D3"/>
+    </radialGradient>
+    <radialGradient id="fundoPrato" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#FBF6EE"/>
+      <stop offset="1" stop-color="#E6D9C4"/>
+    </radialGradient>
     <radialGradient id="brilho" cx="0.5" cy="0.5" r="0.5">
       <stop offset="0" stop-color="#fff" stop-opacity="0.55"/>
       <stop offset="1" stop-color="#fff" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="512" height="512" fill="url(#fundo)"/>
-  <circle cx="256" cy="256" r="196" fill="none" stroke="#E9B949" stroke-width="10" opacity="0.55"/>
-  <rect x="181" y="96" width="150" height="320" rx="75" fill="#2B2420"/>
-  <rect x="181" y="96" width="150" height="320" rx="75" fill="none" stroke="#E9B949" stroke-width="6"/>
-  <circle cx="256" cy="171" r="44" fill="#E04A37"/>
-  <circle cx="256" cy="256" r="44" fill="#F2B90F"/>
-  <circle cx="256" cy="341" r="44" fill="#34A56A"/>
-  <circle cx="243" cy="158" r="14" fill="url(#brilho)"/>
-  <circle cx="243" cy="243" r="14" fill="url(#brilho)"/>
-  <circle cx="243" cy="328" r="14" fill="url(#brilho)"/>
+  <!-- garfo -->
+  <g fill="#F3EADB">
+    <rect x="38" y="150" width="7" height="60" rx="3.5"/>
+    <rect x="52" y="150" width="7" height="60" rx="3.5"/>
+    <rect x="66" y="150" width="7" height="60" rx="3.5"/>
+    <path d="M36 200 h39 v14 a19.5 19.5 0 0 1 -12 18 v130 a7.5 7.5 0 0 1 -15 0 v-130 a19.5 19.5 0 0 1 -12 -18 z"/>
+  </g>
+  <!-- faca -->
+  <path fill="#F3EADB" d="M466 150 c-18 10 -24 50 -24 100 v18 h12 v96 a7.5 7.5 0 0 0 15 0 v-210 a4 4 0 0 0 -3 -4 z"/>
+  <!-- prato vazio -->
+  <circle cx="256" cy="262" r="178" fill="#7E2F20" opacity="0.35"/>
+  <circle cx="256" cy="256" r="178" fill="url(#prato)"/>
+  <circle cx="256" cy="256" r="132" fill="url(#fundoPrato)"/>
+  <circle cx="256" cy="256" r="132" fill="none" stroke="#D9CBB4" stroke-width="4"/>
+  <circle cx="256" cy="256" r="166" fill="none" stroke="#E9B949" stroke-width="3" opacity="0.7"/>
+  <!-- semáforo -->
+  <rect x="204" y="140" width="104" height="232" rx="52" fill="#2B2420"/>
+  <rect x="204" y="140" width="104" height="232" rx="52" fill="none" stroke="#E9B949" stroke-width="5"/>
+  <circle cx="256" cy="193" r="31" fill="#E04A37"/>
+  <circle cx="256" cy="256" r="31" fill="#F2B90F"/>
+  <circle cx="256" cy="319" r="31" fill="#34A56A"/>
+  <circle cx="247" cy="184" r="10" fill="url(#brilho)"/>
+  <circle cx="247" cy="247" r="10" fill="url(#brilho)"/>
+  <circle cx="247" cy="310" r="10" fill="url(#brilho)"/>
 </svg>
