@@ -109,5 +109,6 @@ blockquote{font-family:Merriweather,serif;font-style:italic;color:var(--terra);b
 .carregando{text-align:center;padding:40px;color:var(--cinza)}
 @media print{.topo,.fab,.navpassos,.acoes,.noprint{display:none!important}main{padding:0}.card{box-shadow:none}}
 .senha-wrap{position:relative}
-.senha-wrap input{padding-right:92px}
-.senha-wrap .olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:var(--creme2);color:var(--terra-escuro);border-radius:999px;padding:7px 12px;font-size:.82rem;font-weight:600;cursor:pointer}
+.senha-wrap input{padding-right:48px}
+.senha-wrap .olho{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--cinza);width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:50%;cursor:pointer}
+.senha-wrap .olho:hover{color:var(--terra-escuro);background:var(--creme2)}
