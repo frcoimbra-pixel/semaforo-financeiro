@@ -193,10 +193,11 @@ async function viewFicha(id, etapa) {
   $app.innerHTML = `
   <div class="progresso">${ETAPAS.map((e, i) => `<a href="#/ficha/${id}/${i}" class="${i === etapa ? 'atual' : i < etapa ? 'feito' : ''}">${i + 1}. ${e}</a>`).join('')}</div>
   <p class="muted">Ficha nº ${F.row.numero} · ${dataBR(F.row.data)}${F.row.treino ? ' · <b>TREINO</b> (não entra nos relatórios)' : ''}</p>
+  ${F.row.status !== 'rascunho' ? '<p class="aviso"><b>Ajuste da coordenação:</b> esta ficha já foi entregue. As mudanças são salvas ao trocar de etapa e no botão "Salvar alterações", na última etapa.</p>' : ''}
   ${caso ? `<details class="caso" ${etapa === 0 ? 'open' : ''}><summary><b>Cartão do caso: ${esc(caso.nome)}</b></summary><p>${esc(caso.historia)}</p><p><b>Notas da Roda:</b> ${esc(caso.roda)}</p></details>` : ''}
   <details class="ajuda"><summary>Como conduzir esta etapa</summary><div class="corpo">${AJUDA[etapa]}</div></details>
   <div id="etapa"></div>
-  <div class="navpassos">${etapa > 0 ? `<button class="btn sec" id="ant">← Voltar</button>` : `<a class="btn sec" href="#/">Sair</a>`}
+  <div class="navpassos">${etapa > 0 ? `<button class="btn sec" id="ant">← Voltar</button>` : `<a class="btn sec" href="${F.row.status !== 'rascunho' ? '#/admin/atendimento/' + id : '#/'}">Sair</a>`}
   ${etapa < 6 ? `<button class="btn" id="prox">Próximo →</button>` : ''}</div>
   <button class="fab ${F.d.risco?.marcado ? 'marcado' : ''}" id="fab">Situação de risco</button>`;
   const cont = document.getElementById('etapa');
@@ -440,8 +441,8 @@ function etapa7(c) {
   <h4>Caminho para os próximos 45 a 60 dias ${pil(s.cor)}</h4><p>${esc(L.CAMINHO_45_60[s.cor])}</p></div>
   <div class="card"><h3>Resumo antes de entregar</h3><div data-vivo="resumo"></div>
   ${caso ? `<h4>Gabarito do treino — ${esc(caso.nome)}</h4><table class="tab">${caso.gabaritoTexto.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('')}</table>` : ''}
-  <div class="acoes"><button class="btn" type="button" id="entregar">Entregar à coordenação</button></div>
-  <p class="muted">Depois de entregue, os dados da família ficam visíveis só para a coordenação.</p></div>`;
+  ${F.row.status !== 'rascunho' ? '<div class="acoes"><button class="btn" type="button" id="salvaradm">Salvar alterações</button></div>' : `<div class="acoes"><button class="btn" type="button" id="entregar">Entregar à coordenação</button></div>
+  <p class="muted">Depois de entregue, os dados da família ficam visíveis só para a coordenação.</p>`}</div>`;
   VIVOS.resumo = () => {
     const m = L.mapaDoMes(F.d.mapa, F.d.familia);
     const faltas = [];
@@ -456,7 +457,10 @@ function etapa7(c) {
     <tr><td>Encaminhamentos</td><td>${[...(F.d.orientar?.enc || []).map((id) => esc(nomeEnc(id).split(':')[0])), ...(F.d.orientar?.outro ? [esc(F.d.orientar.outro)] : [])].join(' · ') || '—'}</td></tr></table>
     ${faltas.length ? `<p class="aviso"><b>Falta preencher:</b> ${faltas.map(esc).join(' · ')}</p>` : '<p class="info">Tudo pronto para entregar.</p>'}`;
   };
-  c.querySelector('#entregar').onclick = async () => {
+  const sa = c.querySelector('#salvaradm');
+  if (sa) sa.onclick = async () => { if (await salvarFicha()) { const fid = F.id; F = null; toast('Ficha atualizada.'); location.hash = '#/admin/atendimento/' + fid; } };
+  const be = c.querySelector('#entregar');
+  if (be) be.onclick = async () => {
     const a = F.d.acolher || {};
     if (!a.nome || !a.telefone || !a.autorizou) { toast('Volte à Etapa 1: faltam nome, telefone ou autorização.'); return; }
     if (F.d.risco?.marcado && F.d.acompanhar?.coordenacao !== 'sim') { toast('Houve situação de risco: avise a coordenação e marque "Sim".'); return; }
@@ -571,8 +575,14 @@ async function viewAdminAtendimentos(params) {
     const lst = todos.filter((a) => (!filtro.v || a.voluntario_id === filtro.v) && (!filtro.cor || a.cor === filtro.cor) && (!filtro.status || a.status === filtro.status) && (filtro.treino === 'todos' || (filtro.treino === 'sim') === a.treino)
       && (!filtro.q || (String(a.numero) + ' ' + (a.nome || '')).toLowerCase().includes(filtro.q)));
     document.getElementById('tab').innerHTML = `<tr><th>Nº</th><th>Data</th><th>Família</th><th>Voluntário(a)</th><th>Semáforo</th><th>Status</th><th></th></tr>` +
-      lst.map((a) => `<tr><td>${a.numero}</td><td>${dataBR(a.data)}</td><td>${a.anonimizado ? '<i>dados apagados</i>' : esc(a.nome || '—')}${a.risco ? ' <span class="pilula vermelho">risco</span>' : ''}${a.treino ? ' <span class="tag">treino</span>' : ''}</td><td>${esc(perfis[a.voluntario_id]?.nome || '—')}</td><td>${pil(a.cor, a.gravidade)}</td><td>${esc(a.status)}</td><td><a class="btn peq" href="#/admin/atendimento/${a.id}">Abrir</a></td></tr>`).join('');
+      lst.map((a) => `<tr><td>${a.numero}</td><td>${dataBR(a.data)}</td><td>${a.anonimizado ? '<i>dados apagados</i>' : esc(a.nome || '—')}${a.risco ? ' <span class="pilula vermelho">risco</span>' : ''}${a.treino ? ' <span class="tag">treino</span>' : ''}</td><td>${esc(perfis[a.voluntario_id]?.nome || '—')}</td><td>${pil(a.cor, a.gravidade)}</td><td>${esc(a.status)}</td><td style="white-space:nowrap"><a class="btn peq" href="#/admin/atendimento/${a.id}">Abrir</a> <a class="btn sec peq" href="#/ficha/${a.id}/0">Editar</a> <button class="btn perigo peq" data-excluir="${a.id}" data-num="${a.numero}">Excluir</button></td></tr>`).join('');
     document.getElementById('qtd').textContent = `${lst.length} atendimento(s)`;
+    document.querySelectorAll('[data-excluir]').forEach((b) => b.onclick = async () => {
+      if (!(await confirmar(`Excluir a ficha nº ${esc(b.dataset.num)} inteira, com o acompanhamento? Isso não pode ser desfeito.`, 'Excluir'))) return;
+      const { error } = await sb.from('atendimentos').delete().eq('id', b.dataset.excluir);
+      if (error) return erro(error);
+      todos.splice(todos.findIndex((x) => x.id === b.dataset.excluir), 1); toast('Ficha excluída.'); desenhar();
+    });
   };
   $app.innerHTML = `<h1>Atendimentos</h1><div class="card noprint"><div class="grid4">
   <label class="campo"><span>Voluntário(a)</span><select id="fv"><option value="">Todos</option>${Object.values(perfis).map((p) => `<option value="${p.id}" ${filtro.v === p.id ? 'selected' : ''}>${esc(p.nome || p.email)}</option>`).join('')}</select></label>
@@ -648,7 +658,7 @@ async function viewAdminAtendimento(id) {
   <h4>Roda no acompanhamento</h4>${L.RODA.map((r) => `<div class="slider"><div><b>${esc(r.label)}</b> <small>antes: ${d.roda?.[r.id] ?? '—'}</small><input type="range" min="0" max="10" name="roda_${r.id}" value="${d.roda?.[r.id] ?? 5}" oninput="this.parentElement.nextElementSibling.textContent=this.value"></div><div class="v">${d.roda?.[r.id] ?? 5}</div></div>`).join('')}
   <label class="campo"><span>Observações</span><textarea name="obs"></textarea></label>
   <div class="acoes"><button class="btn">Salvar acompanhamento</button></div></form></details></div>
-  <div class="acoes noprint"><button class="btn sec" onclick="window.print()">Imprimir / PDF</button>
+  <div class="acoes noprint"><a class="btn" href="#/ficha/${a.id}/0">Editar ficha</a><button class="btn sec" onclick="window.print()">Imprimir / PDF</button>
   ${a.status === 'rascunho' ? '<button class="btn sec" id="forcar">Marcar como entregue</button>' : ''}
   ${!a.anonimizado ? '<button class="btn perigo" id="apagar">Apagar dados desta família</button>' : ''}<button class="btn perigo" id="excluir">Excluir ficha</button></div>`;
   const fa = document.getElementById('facomp');
@@ -883,7 +893,7 @@ function olhoSenha(root = document) {
 new MutationObserver(() => olhoSenha()).observe(document.body, { childList: true, subtree: true });
 
 // atualização automática: se o site tiver versão nova, recarrega sem usar a cópia antiga guardada no aparelho
-const VERSAO = '10';
+const VERSAO = '11';
 fetch('versao.txt?' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = (v || '').trim();
   if (!v || v === VERSAO) return;
