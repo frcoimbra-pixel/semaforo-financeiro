@@ -19,6 +19,8 @@ function toast(msg) { const t = document.createElement('div'); t.className = 'to
 function erro(e) { console.error(e); toast('Erro: ' + (e?.message || e)); }
 const pil = (cor, grav) => cor ? `<span class="pilula ${cor}">${esc(L.CORES[cor]?.nome || cor)}${grav ? ' ' + esc(grav) : ''}</span>` : '<span class="pilula cinza">sem cor</span>';
 
+const nomeEnc = (id) => { if (String(id).startsWith('srv:')) { const s = (S.servicos || []).find((x) => 'srv:' + x.id === id); return s ? s.nome : 'Serviço removido'; } return L.ENCAMINHAMENTOS.find((e) => e.id === id)?.label || id; };
+
 function modal(html, onMount) {
   const f = document.createElement('div');
   f.className = 'modal-fundo';
@@ -61,7 +63,7 @@ function renderTopo() {
   const r = location.hash;
   const lk = (h, t) => `<a href="${h}" class="${r === h || (h !== '#/' && r.startsWith(h)) ? 'ativo' : ''}">${t}</a>`;
   $topo.innerHTML = `<a class="logo" href="#/"><span class="cd">CD</span> Semáforo Financeiro</a>
-  <nav>${lk('#/', 'Início')}${lk('#/guia', 'Guia')}${S.admin ? lk('#/admin', 'Painel') + lk('#/admin/atendimentos', 'Atendimentos') + lk('#/admin/voluntarios', 'Voluntários') + lk('#/admin/acompanhamento', 'Acompanhamento') + lk('#/admin/relatorio', 'Relatório') : ''}<a href="#/sair">Sair</a></nav>`;
+  <nav>${lk('#/', 'Início')}${lk('#/guia', 'Guia')}${S.admin ? lk('#/admin', 'Painel') + lk('#/admin/atendimentos', 'Atendimentos') + lk('#/admin/voluntarios', 'Voluntários') + lk('#/admin/acompanhamento', 'Acompanhamento') + lk('#/admin/relatorio', 'Relatório') + lk('#/admin/servicos', 'Serviços') : ''}<a href="#/sair">Sair</a></nav>`;
 }
 
 // ---------- autenticação ----------
@@ -75,6 +77,8 @@ async function carregarPerfil() {
   S.admin = (roles || []).some((r) => r.role === 'admin');
   const { data: cfg } = await sb.from('configuracoes').select('valor').eq('chave', 'referencias').maybeSingle();
   if (cfg?.valor) S.ref = { ...L.REFERENCIAS_PADRAO, ...cfg.valor };
+  const { data: srv } = await sb.from('servicos').select('*').order('ordem').order('nome');
+  S.servicos = srv || [];
 }
 
 function viewLogin(modo = 'entrar') {
@@ -403,7 +407,9 @@ function etapa5(c) {
   const sug = L.encaminhamentosSugeridos({ ...F.d, _ref: S.ref });
   c.innerHTML = `<div class="card"><h2>Etapa 5 — Orientar</h2><h3>Encaminhamentos</h3><p class="aviso">Marque só os que fazem sentido para a prioridade.</p>
   ${L.ENCAMINHAMENTOS.map((e) => `<div class="${sug.includes(e.id) ? 'chk sug' : ''}" style="padding:4px 0">${arrchk('orientar.enc', e.id, esc(e.label) + (sug.includes(e.id) ? '<span class="tag">sugerido</span>' : ''))}
-  ${e.opcoes ? `<div style="margin-left:32px">${seg('orientar.encOpc.' + e.id, e.opcoes.map((o) => [o, o]))}</div>` : ''}</div>`).join('')}</div>
+  ${e.opcoes ? `<div style="margin-left:32px">${seg('orientar.encOpc.' + e.id, e.opcoes.map((o) => [o, o]))}</div>` : ''}</div>`).join('')}
+  ${(S.servicos || []).filter((s) => s.ativo).length ? `<h4>Outros serviços da rede</h4>${(S.servicos || []).filter((s) => s.ativo).map((s) => arrchk('orientar.enc', 'srv:' + s.id, `<b>${esc(s.nome)}</b>${s.contato ? ' · ' + esc(s.contato) : ''}${s.descricao ? `<br><small class="muted">${esc(s.descricao)}</small>` : ''}`)).join('')}` : ''}
+  ${campo('orientar.outro', 'Outro encaminhamento (nome, endereço ou telefone)')}</div>
   <div class="card"><h3>Renda extra: o que vocês sabem fazer bem? O que as pessoas pedem?</h3>
   <table class="tab"><tr><th>Talento ou recurso</th><th>Quem da casa</th></tr>${L.TALENTOS.map((t) => `<tr><td>${chk('orientar.talentos.' + t.id + '.marcado', esc(t.label))}</td><td><input type="text" data-k="orientar.talentos.${t.id}.quem"></td></tr>`).join('')}</table>
   <h4>Recursos que a família já tem</h4>${L.RECURSOS.map((r) => arrchk('orientar.recursos', r.id, esc(r.label))).join('')}</div>`;
@@ -447,7 +453,7 @@ function etapa7(c) {
     <tr><td>Semáforo</td><td>${pil(s.cor, s.gravidade)}</td></tr>
     <tr><td>Mapa do mês</td><td>Entra ${L.brl(m.entra)} · Sai ${L.brl(m.sai)} · ${m.saldo >= 0 ? 'Sobra' : 'Falta'} ${L.brl(Math.abs(m.saldo))} · Por pessoa ${m.pessoas ? L.brl(m.rendaPorPessoa) : '—'}</td></tr>
     <tr><td>Próximo passo</td><td>${esc(F.d.passo?.oque || '—')}${F.d.passo?.ate ? ' · até ' + dataBR(F.d.passo.ate) : ''}</td></tr>
-    <tr><td>Encaminhamentos</td><td>${(F.d.orientar?.enc || []).map((id) => esc(L.ENCAMINHAMENTOS.find((e) => e.id === id)?.label.split(':')[0] || id)).join(' · ') || '—'}</td></tr></table>
+    <tr><td>Encaminhamentos</td><td>${[...(F.d.orientar?.enc || []).map((id) => esc(nomeEnc(id).split(':')[0])), ...(F.d.orientar?.outro ? [esc(F.d.orientar.outro)] : [])].join(' · ') || '—'}</td></tr></table>
     ${faltas.length ? `<p class="aviso"><b>Falta preencher:</b> ${faltas.map(esc).join(' · ')}</p>` : '<p class="info">Tudo pronto para entregar.</p>'}`;
   };
   c.querySelector('#entregar').onclick = async () => {
@@ -504,6 +510,10 @@ function viewGuia(id) {
   const g = GUIA.find((x) => x.id === id);
   if (!g) { location.hash = '#/guia'; return; }
   $app.innerHTML = `<p><a href="#/guia">← Guia</a></p><div class="card"><h1>${esc(g.titulo)}</h1>${g.html()}</div>`;
+  if (id === 'rede') {
+    const ativos = (S.servicos || []).filter((s) => s.ativo);
+    if (ativos.length) $app.querySelector('.card').insertAdjacentHTML('beforeend', `<h2>Outros serviços cadastrados pela coordenação</h2><div class="cards">${ativos.map((s) => `<div class="card"><h4>${esc(s.nome)}</h4>${s.descricao ? `<p>${esc(s.descricao)}</p>` : ''}${s.contato ? `<p>${esc(s.contato)}</p>` : ''}</div>`).join('')}</div>`);
+  }
 }
 
 // ---------- admin ----------
@@ -547,7 +557,7 @@ async function viewPainel() {
   <div class="grid2"><div class="card"><h3>Semáforo</h3>${['vermelho', 'amarelo', 'verde'].map((c) => `<p>${pil(c)} <b>${porCor[c]}</b></p>${barra(porCor[c], n, `var(--${c})`)}`).join('')}
   <h4>Por gravidade</h4>${Object.entries(grav).sort().map(([k, v]) => `<p class="muted">${esc(k)}: <b>${v}</b></p>`).join('') || '<p class="muted">—</p>'}</div>
   <div class="card"><h3>Roda Financeira (média)</h3>${radarSVG(mediaRoda)}</div></div>
-  <div class="grid2"><div class="card"><h3>Encaminhamentos mais indicados</h3>${Object.entries(encs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<p>${esc(L.ENCAMINHAMENTOS.find((e) => e.id === k)?.label.split(':')[0] || k)} <b>${v}</b></p>${barra(v, n, 'var(--terra)')}`).join('') || '<p class="muted">—</p>'}</div>
+  <div class="grid2"><div class="card"><h3>Encaminhamentos mais indicados</h3>${Object.entries(encs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<p>${esc(nomeEnc(k).split(':')[0])} <b>${v}</b></p>${barra(v, n, 'var(--terra)')}`).join('') || '<p class="muted">—</p>'}</div>
   <div class="card"><h3>Acompanhamento (45–60 dias)</h3><p>Na janela agora: <b>${naJanela.length}</b> · Atrasados: <b class="c-vermelho">${atrasados.length}</b></p><a class="btn sec peq" href="#/admin/acompanhamento">Ver lista</a></div></div>
   <div class="card"><h3>Por voluntário</h3><table class="tab"><tr><th>Voluntário(a)</th><th>Entregues</th><th>Vermelho</th><th>Amarelo</th><th>Verde</th></tr>
   ${Object.values(perfis).map((p) => { const meus = reais.filter((a) => a.voluntario_id === p.id); return `<tr><td><a href="#/admin/atendimentos?v=${p.id}">${esc(p.nome || p.email)}</a></td><td>${meus.length}</td><td>${meus.filter((a) => a.cor === 'vermelho').length}</td><td>${meus.filter((a) => a.cor === 'amarelo').length}</td><td>${meus.filter((a) => a.cor === 'verde').length}</td></tr>`; }).join('')}</table></div>`;
@@ -584,7 +594,7 @@ function baixar(nome, texto, tipo = 'text/csv;charset=utf-8') {
 const csvLinha = (arr) => arr.map((v) => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';');
 function exportarCSV(lista, perfis) {
   const cab = ['numero', 'data', 'status', 'voluntario', 'nome', 'telefone', 'cor', 'gravidade', 'total_3a', 'total_3c', 'entra', 'sai', 'saldo', 'renda_por_pessoa', 'pessoas', 'risco', 'coordenacao_avisada', 'encaminhamentos', 'proximo_passo', 'passo_ate', ...L.RODA.map((r) => 'roda_' + r.id)];
-  const linhas = lista.map((a) => { const d = a.dados || {}; return csvLinha([a.numero, a.data, a.status, perfis[a.voluntario_id]?.nome || '', a.nome || '', a.telefone || '', a.cor || '', a.gravidade || '', a.total_3a, a.total_3c, a.total_entra, a.total_sai, (a.total_entra ?? 0) - (a.total_sai ?? 0), a.renda_por_pessoa, L.totalPessoas(d.familia), a.risco ? 'sim' : 'não', a.risco_coord_avisada ? 'sim' : 'não', (d.orientar?.enc || []).join(', '), d.passo?.oque || '', d.passo?.ate || '', ...L.RODA.map((r) => d.roda?.[r.id] ?? '')]); });
+  const linhas = lista.map((a) => { const d = a.dados || {}; return csvLinha([a.numero, a.data, a.status, perfis[a.voluntario_id]?.nome || '', a.nome || '', a.telefone || '', a.cor || '', a.gravidade || '', a.total_3a, a.total_3c, a.total_entra, a.total_sai, (a.total_entra ?? 0) - (a.total_sai ?? 0), a.renda_por_pessoa, L.totalPessoas(d.familia), a.risco ? 'sim' : 'não', a.risco_coord_avisada ? 'sim' : 'não', [...(d.orientar?.enc || []).map((e) => nomeEnc(e).split(':')[0]), ...(d.orientar?.outro ? ['Outro: ' + d.orientar.outro] : [])].join(', '), d.passo?.oque || '', d.passo?.ate || '', ...L.RODA.map((r) => d.roda?.[r.id] ?? '')]); });
   baixar(`atendimentos-${hoje()}.csv`, [csvLinha(cab), ...linhas].join('\n'));
 }
 
@@ -624,7 +634,7 @@ async function viewAdminAtendimento(id) {
   <div class="card"><h3>Dívidas</h3>${(d.dividas || []).length ? `<table class="tab"><tr><th>Com quem</th><th>Tipo</th><th>Valor</th><th>Desde</th><th>Serasa</th><th>Oferta</th></tr>${d.dividas.map((x) => `<tr><td>${esc(x.credor || '—')}</td><td>${esc(x.tipo || '')}</td><td>${L.brl(L.num(x.valor))}</td><td>${esc(x.desde || '')}</td><td>${sim(x.serasa)}</td><td>${esc(x.acordo || '')}</td></tr>`).join('')}</table>` : '<p class="muted">Nenhuma dívida listada.</p>'}<p>App do Serasa: ${esc(d.serasa || '—')}</p></div>
   <div class="card"><h3>Proteção e reserva</h3><p>Reserva: ${esc(d.protecao?.reserva || '—')} · Onde guarda: ${esc(d.protecao?.onde || '—')} · Seguro sem saber: ${sim(d.protecao?.seguro)} · Golpe: ${sim(d.protecao?.golpe)}</p>${d.protecao?.sonho ? `<p><b>Sonho:</b> ${esc(d.protecao.sonho)}</p>` : ''}</div>
   <div class="card"><h3>Prioridade e orientação</h3><p><b>Foco FOPM:</b> ${(d.priorizar?.foco || []).map((f) => esc(lbl(L.FOPM, f))).join(' · ') || '—'}</p>${d.priorizar?.primeiro ? `<p><b>O que vem primeiro:</b> ${esc(d.priorizar.primeiro)}</p>` : ''}
-  <p><b>Encaminhamentos:</b></p><ul>${(d.orientar?.enc || []).map((e) => `<li>${esc(lbl(L.ENCAMINHAMENTOS, e))}${d.orientar?.encOpc?.[e] ? ' — ' + esc(d.orientar.encOpc[e]) : ''}</li>`).join('') || '<li>—</li>'}</ul>
+  <p><b>Encaminhamentos:</b></p><ul>${(d.orientar?.enc || []).map((e) => `<li>${esc(nomeEnc(e))}${d.orientar?.encOpc?.[e] ? ' — ' + esc(d.orientar.encOpc[e]) : ''}</li>`).join('')}${d.orientar?.outro ? `<li>Outro: ${esc(d.orientar.outro)}</li>` : ''}${!(d.orientar?.enc || []).length && !d.orientar?.outro ? '<li>—</li>' : ''}</ul>
   <p><b>Talentos:</b> ${L.TALENTOS.filter((t) => d.orientar?.talentos?.[t.id]?.marcado).map((t) => esc(t.label.split(':')[0]) + (d.orientar.talentos[t.id].quem ? ` (${esc(d.orientar.talentos[t.id].quem)})` : '')).join(' · ') || '—'}</p>
   <p><b>Recursos:</b> ${(d.orientar?.recursos || []).map((r) => esc(lbl(L.RECURSOS, r))).join(' · ') || '—'}</p></div>
   <div class="card"><h3>Próximo passo</h3><table class="tab"><tr><td>O que vai fazer</td><td>${esc(d.passo?.oque || '—')}</td></tr><tr><td>Quanto, onde ou com quem</td><td>${esc(d.passo?.quanto || '—')}</td></tr><tr><td>Até quando</td><td>${dataBR(d.passo?.ate)}</td></tr><tr><td>Quem vai fazer</td><td>${esc(d.passo?.quem || '—')}</td></tr><tr><td>Levar</td><td>${esc(d.passo?.levar || '—')}</td></tr><tr><td>O que pode atrapalhar</td><td>${esc(d.passo?.atrapalhar || '—')}</td></tr></table>
@@ -757,6 +767,8 @@ async function viewRelatorio() {
   const rpps = reais.map((a) => a.renda_por_pessoa).filter((x) => x != null).map(Number);
   add('Renda por pessoa média (R$)', rpps.length ? (rpps.reduce((s, x) => s + x, 0) / rpps.length).toFixed(2) : '');
   L.ENCAMINHAMENTOS.forEach((e) => add('Encaminhamento: ' + e.label.split(':')[0], cont((a) => (a.dados?.orientar?.enc || []).includes(e.id))));
+  (S.servicos || []).forEach((s) => add('Encaminhamento: ' + s.nome, cont((a) => (a.dados?.orientar?.enc || []).includes('srv:' + s.id))));
+  add('Encaminhamento: outro (escrito na ficha)', cont((a) => !!a.dados?.orientar?.outro));
   const ultimo = {}; (acs || []).forEach((x) => { if (!ultimo[x.atendimento_id] || ultimo[x.atendimento_id].data < x.data) ultimo[x.atendimento_id] = x; });
   const ac = Object.values(ultimo);
   add('Famílias acompanhadas (45–60 dias)', ac.filter((x) => x.conseguiu_falar).length);
@@ -794,6 +806,33 @@ async function viewConfig() {
   };
 }
 
+async function viewServicos() {
+  const { data, error } = await sb.from('servicos').select('*').order('ordem').order('nome');
+  if (error) return erro(error);
+  S.servicos = data;
+  $app.innerHTML = `<h1>Serviços da rede</h1><p class="muted">Serviços além dos que já vêm na ficha. Os ativos aparecem para os voluntários na Etapa 5 (Orientar) e no Guia, em "Rede de apoio em Interlagos".</p>
+  <div class="card"><h2 id="tform">Novo serviço</h2><form id="fsrv"><input type="hidden" name="srvid">
+  <label class="campo"><span>Nome do serviço *</span><input type="text" name="nome" required placeholder="Ex.: Supletivo gratuito — Escola Santa Maria"></label>
+  <label class="campo"><span>Contato (telefone, endereço, site)</span><input type="text" name="contato" placeholder="Ex.: (11) 2198-0659"></label>
+  <label class="campo"><span>Para quem é / observações</span><textarea name="descricao"></textarea></label>
+  <div class="acoes"><button class="btn">Salvar serviço</button><button class="btn sec" type="button" id="limpar">Limpar</button></div></form></div>
+  <div class="card lista">${data.map((s) => `<div class="item"><div class="grow"><b>${esc(s.nome)}</b> ${s.ativo ? '' : '<span class="pilula cinza">inativo</span>'}<br><span class="muted">${esc(s.contato || '')}${s.descricao ? ' · ' + esc(s.descricao) : ''}</span></div>
+  <button class="btn sec peq" data-editar="${s.id}">Editar</button><button class="btn sec peq" data-ativar="${s.id}" data-v="${!s.ativo}">${s.ativo ? 'Desativar' : 'Ativar'}</button><button class="btn perigo peq" data-apagar="${s.id}">Excluir</button></div>`).join('') || '<p class="muted">Nenhum serviço cadastrado ainda.</p>'}</div>`;
+  const f = document.getElementById('fsrv'); const el = f.elements;
+  document.getElementById('limpar').onclick = () => { f.reset(); el.srvid.value = ''; document.getElementById('tform').textContent = 'Novo serviço'; };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const linha = { nome: el.nome.value.trim(), contato: el.contato.value.trim() || null, descricao: el.descricao.value.trim() || null };
+    const id = el.srvid.value;
+    const { error: e1 } = id ? await sb.from('servicos').update(linha).eq('id', id) : await sb.from('servicos').insert(linha);
+    if (e1) return erro(e1);
+    toast('Serviço salvo.'); viewServicos();
+  };
+  $app.querySelectorAll('[data-editar]').forEach((b) => b.onclick = () => { const s = data.find((x) => x.id === b.dataset.editar); el.srvid.value = s.id; el.nome.value = s.nome; el.contato.value = s.contato || ''; el.descricao.value = s.descricao || ''; document.getElementById('tform').textContent = 'Editar serviço'; f.scrollIntoView({ behavior: 'smooth' }); });
+  $app.querySelectorAll('[data-ativar]').forEach((b) => b.onclick = async () => { const { error: e2 } = await sb.from('servicos').update({ ativo: b.dataset.v === 'true' }).eq('id', b.dataset.ativar); if (e2) return erro(e2); viewServicos(); });
+  $app.querySelectorAll('[data-apagar]').forEach((b) => b.onclick = async () => { if (!(await confirmar('Excluir este serviço? As fichas que já indicaram esse serviço vão mostrar "Serviço removido". Para só esconder dos voluntários, use Desativar.', 'Excluir'))) return; const { error: e3 } = await sb.from('servicos').delete().eq('id', b.dataset.apagar); if (e3) return erro(e3); viewServicos(); });
+}
+
 // ---------- roteador ----------
 async function rota() {
   const h = location.hash || '#/';
@@ -823,6 +862,7 @@ async function rota() {
     if (p[1] === 'acompanhamento') return viewAcompanhamento();
     if (p[1] === 'relatorio') return viewRelatorio();
     if (p[1] === 'config') return viewConfig();
+    if (p[1] === 'servicos') return viewServicos();
   }
   return viewInicio();
 }
@@ -843,7 +883,7 @@ function olhoSenha(root = document) {
 new MutationObserver(() => olhoSenha()).observe(document.body, { childList: true, subtree: true });
 
 // atualização automática: se o site tiver versão nova, recarrega sem usar a cópia antiga guardada no aparelho
-const VERSAO = '9';
+const VERSAO = '10';
 fetch('versao.txt?' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = (v || '').trim();
   if (!v || v === VERSAO) return;

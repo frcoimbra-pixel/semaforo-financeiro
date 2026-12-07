@@ -185,3 +185,19 @@ begin
 end $$;
 revoke execute on function public.admin_definir_senha(uuid, text) from public, anon;
 grant execute on function public.admin_definir_senha(uuid, text) to authenticated;
+
+-- ========== Serviços extras da rede (cadastrados pela coordenação) ==========
+create table public.servicos (
+  id uuid primary key default gen_random_uuid(),
+  nome text not null,
+  descricao text,
+  contato text,
+  ativo boolean not null default true,
+  ordem int not null default 0,
+  created_at timestamptz not null default now()
+);
+alter table public.servicos enable row level security;
+create policy "servicos: logado lê" on public.servicos for select to authenticated using (true);
+create policy "servicos: admin grava" on public.servicos for all to authenticated
+  using (public.has_role(auth.uid(), 'admin')) with check (public.has_role(auth.uid(), 'admin'));
+grant select, insert, update, delete on public.servicos to authenticated;
