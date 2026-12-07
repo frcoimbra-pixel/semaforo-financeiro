@@ -90,6 +90,12 @@ function viewLogin(modo = 'entrar') {
       <a class="btn sec" href="#/${modo === 'entrar' ? 'criar-conta' : 'login'}">${modo === 'entrar' ? 'Criar conta' : 'Já tenho conta'}</a></div>
       ${modo === 'entrar' ? '<p><a href="#/esqueci">Esqueci minha senha</a></p>' : '<p class="muted">Depois de criar a conta, a coordenação precisa liberar o seu acesso.</p>'}
     </form><div id="msg"></div></div>`;
+  sb.rpc('existe_admin').then(({ data: temAdmin }) => {
+    if (!temAdmin) return;
+    if (modo === 'criar') { $app.innerHTML = '<div class="card" style="max-width:460px;margin:30px auto"><h1>Cadastro pela coordenação</h1><p>A conta de voluntário(a) é criada pela coordenação da ação. Peça o seu acesso a ela.</p><a class="btn" href="#/login">Voltar para entrar</a></div>'; return; }
+    document.querySelector('a[href="#/criar-conta"]')?.remove();
+    document.getElementById('f')?.insertAdjacentHTML('beforeend', '<p class="muted">Não tem acesso? A conta é criada pela coordenação da ação.</p>');
+  });
   document.getElementById('f').onsubmit = async (e) => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
@@ -142,7 +148,7 @@ async function viewInicio() {
   let marcados = {}; try { marcados = JSON.parse(localStorage.getItem(chaveChecklist()) || '{}'); } catch (e) { void e; }
   const bloco = (k, t, itens) => `<h4>${t}</h4>${itens.map((x, i) => `<label class="chk"><input type="checkbox" data-ck="${k}${i}" ${marcados[k + i] ? 'checked' : ''}> ${esc(x)}</label>`).join('')}`;
   $app.innerHTML = `<h1>Olá, ${esc(S.perfil?.nome?.split(' ')[0] || 'voluntário(a)')}!</h1>
-  <div class="acoes" style="margin-bottom:16px"><button class="btn" id="novo">+ Novo atendimento</button><a class="btn sec" href="#/treino">Treinar em dupla</a><a class="btn sec" href="#/guia">Guia do voluntário</a></div>
+  <div class="acoes" style="margin-bottom:16px"><button class="btn" id="novo">+ Novo atendimento</button><a class="btn sec" href="#/treino">Treinar em dupla</a><a class="btn sec" href="#/guia">Guia do voluntário</a><a class="btn sec" href="#/nova-senha">Trocar minha senha</a></div>
   <div class="grid2"><div class="card"><h2>Meus atendimentos</h2><div id="rasc" class="lista"><p class="muted">Carregando…</p></div></div>
   <div class="card"><h2>Checklist do dia</h2>${bloco('a', 'Antes de começar', CHECKLIST_DIA.antes)}${bloco('c', 'Em cada atendimento', CHECKLIST_DIA.cada)}${bloco('f', 'Ao final do dia', CHECKLIST_DIA.fim)}</div></div>
   <div class="card"><h2>A jornada</h2><table class="tab"><tr><th>Etapa</th><th>O que você faz</th><th>Tempo</th></tr>${JORNADA.map((j, i) => `<tr><td>${i + 1}. ${j[0]}</td><td>${j[1]}</td><td>${j[2]}</td></tr>`).join('')}</table>
@@ -663,15 +669,44 @@ async function viewAdminAtendimento(id) {
   if (fz) fz.onclick = async () => { await sb.from('atendimentos').update({ status: 'entregue', entregue_at: new Date().toISOString() }).eq('id', id); viewAdminAtendimento(id); };
 }
 
+function senhaProvisoria() { const c = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for (const x of crypto.getRandomValues(new Uint32Array(8))) s += c[x % c.length]; return s; }
 async function viewVoluntarios() {
   $app.innerHTML = '<div class="carregando">Carregando…</div>';
   const [perfis, todos] = await Promise.all([carregarPerfis(), carregarTodos()]);
   const lst = Object.values(perfis).sort((a, b) => (a.ativo === b.ativo ? (a.nome || '').localeCompare(b.nome || '') : a.ativo ? 1 : -1));
-  $app.innerHTML = `<h1>Voluntários</h1><p class="muted">Quem cria conta entra como voluntário(a) <b>pendente</b>. Libere aqui antes do primeiro atendimento. Link para cadastro: <code>${esc(location.origin + location.pathname)}#/criar-conta</code></p>
+  $app.innerHTML = `<h1>Voluntários</h1><div class="card noprint"><h2>Cadastrar voluntário(a)</h2>
+  <form id="fnovo"><div class="grid2">
+  <label class="campo"><span>Nome *</span><input type="text" name="nome" required></label>
+  <label class="campo"><span>Telefone</span><input type="tel" name="telefone"></label>
+  <label class="campo"><span>E-mail (será o login) *</span><input type="email" name="email" required></label>
+  <label class="campo"><span>Senha provisória *</span><input type="text" name="senha" minlength="6" required value="${senhaProvisoria()}"></label></div>
+  <label class="chk"><input type="checkbox" name="admin"> Também é da coordenação (administrador)</label>
+  <div class="acoes"><button class="btn">Cadastrar</button></div></form></div>
+  <p class="muted">Quem você cadastra aqui já entra liberado. Contas marcadas como "pendente" só fazem atendimentos depois de liberadas.</p>
   <div class="card lista">${lst.map((p) => { const meus = todos.filter((a) => a.voluntario_id === p.id && !a.treino); const adm = p.roles.includes('admin'); return `<div class="item"><div class="grow"><b>${esc(p.nome || '(sem nome)')}</b> ${adm ? '<span class="tag">admin</span>' : ''} ${p.ativo ? '' : '<span class="pilula vermelho">pendente</span>'}<br><span class="muted">${esc(p.email || '')} ${p.telefone ? '· ' + esc(p.telefone) : ''} · ${meus.length} atendimento(s): ${['vermelho', 'amarelo', 'verde'].map((c) => meus.filter((a) => a.cor === c).length + ' ' + c).join(', ')}</span></div>
   <a class="btn sec peq" href="#/admin/atendimentos?v=${p.id}">Atendimentos</a>
   ${p.id === S.session.user.id ? '' : `<button class="btn peq ${p.ativo ? 'sec' : ''}" data-ativo="${p.id}" data-v="${!p.ativo}">${p.ativo ? 'Desativar' : 'Liberar acesso'}</button>
   <button class="btn sec peq" data-admin="${p.id}" data-v="${!adm}">${adm ? 'Tirar admin' : 'Tornar admin'}</button>`}</div>`; }).join('')}</div>`;
+  document.getElementById('fnovo').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const nome = String(fd.get('nome')).trim(), email = String(fd.get('email')).trim().toLowerCase(), senha = String(fd.get('senha')), telefone = String(fd.get('telefone') || '').trim() || null, admin = fd.get('admin') === 'on';
+    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Cadastrando…';
+    try {
+      const tmp = createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sb-cadastro-' + Date.now() } });
+      const { data, error } = await tmp.auth.signUp({ email, password: senha, options: { data: { nome, telefone } } });
+      if (error) throw new Error(/registered|already/i.test(error.message) ? 'Este e-mail já tem cadastro.' : error.message);
+      if (!data.user || (data.user.identities && !data.user.identities.length)) throw new Error('Este e-mail já tem cadastro.');
+      await tmp.auth.signOut().catch(() => {});
+      const { error: e1 } = await sb.from('profiles').update({ ativo: true, nome, telefone }).eq('id', data.user.id);
+      if (e1) throw e1;
+      if (admin) { const { error: e2 } = await sb.from('user_roles').insert({ user_id: data.user.id, role: 'admin' }); if (e2) throw e2; }
+      const link = location.origin + location.pathname;
+      const msg = `Olá, ${nome}! Seu acesso ao app Semáforo Financeiro (Conta Delas) está pronto.\nEndereço: ${link}\nE-mail: ${email}\nSenha provisória: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
+      await viewVoluntarios();
+      modal(`<h2>Cadastro feito!</h2><p>Envie estes dados para ${esc(nome)}:</p><textarea id="msgcad" style="min-height:160px">${esc(msg)}</textarea><div class="acoes"><button class="btn" id="copiar">Copiar mensagem</button><button class="btn sec" data-fechar>Fechar</button></div>`, (f) => { f.querySelector('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada.'); } catch (x) { f.querySelector('#msgcad').select(); } }; });
+    } catch (err) { erro(err); btn.disabled = false; btn.textContent = 'Cadastrar'; }
+  };
   $app.querySelectorAll('[data-ativo]').forEach((b) => b.onclick = async () => { const { error } = await sb.from('profiles').update({ ativo: b.dataset.v === 'true' }).eq('id', b.dataset.ativo); if (error) return erro(error); viewVoluntarios(); });
   $app.querySelectorAll('[data-admin]').forEach((b) => b.onclick = async () => {
     const uid = b.dataset.admin; const tornar = b.dataset.v === 'true';

@@ -173,3 +173,10 @@ grant select, insert, update, delete on public.acompanhamentos to authenticated;
 grant select, insert, update on public.configuracoes to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.has_role(uuid, public.app_role), public.is_ativo(uuid), public.meus_atendimentos(), public.resumo_voluntarios() to authenticated;
+
+-- ========== Tela de login: saber se já existe administrador (esconde o "Criar conta") ==========
+create or replace function public.existe_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.user_roles where role = 'admin')
+$$;
+grant execute on function public.existe_admin() to anon, authenticated;
