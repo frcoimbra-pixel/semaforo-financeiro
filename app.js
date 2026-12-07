@@ -842,6 +842,15 @@ function olhoSenha(root = document) {
 }
 new MutationObserver(() => olhoSenha()).observe(document.body, { childList: true, subtree: true });
 
+// atualização automática: se o site tiver versão nova, recarrega sem usar a cópia antiga guardada no aparelho
+const VERSAO = '9';
+fetch('versao.txt?' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
+  v = (v || '').trim();
+  if (!v || v === VERSAO) return;
+  try { if (sessionStorage.getItem('atualizou-' + v)) return; sessionStorage.setItem('atualizou-' + v, '1'); } catch (e) { void e; }
+  const u = new URL(location.href); u.searchParams.set('v', v); location.replace(u.toString());
+}).catch(() => {});
+
 window.addEventListener('hashchange', rota);
 let iniciado = false;
 sb.auth.onAuthStateChange((ev, session) => {
