@@ -58,13 +58,53 @@ function semaforoHTML(cor, grav) {
 }
 
 // ---------- topo ----------
-function renderTopo() {
-  if (!S.session) { $topo.innerHTML = `<a class="logo" href="#/"><span class="cd">CD</span> Semáforo Financeiro</a>`; return; }
-  const r = location.hash;
-  const lk = (h, t) => `<a href="${h}" class="${r === h || (h !== '#/' && r.startsWith(h)) ? 'ativo' : ''}">${t}</a>`;
-  $topo.innerHTML = `<a class="logo" href="#/"><span class="cd">CD</span> Semáforo Financeiro</a>
-  <nav>${lk('#/', 'Início')}${lk('#/guia', 'Guia')}${S.admin ? lk('#/admin', 'Painel') + lk('#/admin/atendimentos', 'Atendimentos') + lk('#/admin/voluntarios', 'Voluntários') + lk('#/admin/acompanhamento', 'Acompanhamento') + lk('#/admin/relatorio', 'Relatório') + lk('#/admin/servicos', 'Serviços') : ''}<a href="#/sair">Sair</a></nav>`;
+const ICONES = {
+  inicio: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>',
+  guia: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M8 7h7"/>',
+  painel: '<path d="M5 20V11"/><path d="M12 20V5"/><path d="M19 20v-6"/><path d="M3 20h18"/>',
+  fichas: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+  voluntarios: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2A5 5 0 0 1 21.5 19"/>',
+  acomp: '<path d="M5 4h3l2 5-2.5 1.5a11 11 0 0 0 6 6L15 14l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  relatorio: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8M8 17h5"/>',
+  servicos: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+  mais: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+};
+const ico = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES[n]}</svg>`;
+function itensMenu() {
+  const inicio = { h: '#/', t: 'Início', i: 'inicio', m: (r) => r === '#/' || r === '' || /^#\/(ficha|treino|nova-senha)/.test(r) };
+  const guia = { h: '#/guia', t: 'Guia', i: 'guia', m: (r) => r.startsWith('#/guia') };
+  const sair = { h: '#/sair', t: 'Sair', i: 'sair', m: () => false };
+  if (!S.admin) return { abas: [inicio, guia, sair], mais: [] };
+  const painel = { h: '#/admin', t: 'Painel', i: 'painel', m: (r) => r === '#/admin' || r.startsWith('#/admin/config') };
+  const fichas = { h: '#/admin/atendimentos', t: 'Fichas', i: 'fichas', m: (r) => r.startsWith('#/admin/atendimento') };
+  const vol = { h: '#/admin/voluntarios', t: 'Voluntários', i: 'voluntarios', m: (r) => r.startsWith('#/admin/voluntarios') };
+  const acomp = { h: '#/admin/acompanhamento', t: 'Acompanhamento', i: 'acomp', m: (r) => r.startsWith('#/admin/acompanhamento') };
+  const rel = { h: '#/admin/relatorio', t: 'Relatório', i: 'relatorio', m: (r) => r.startsWith('#/admin/relatorio') };
+  const srv = { h: '#/admin/servicos', t: 'Serviços', i: 'servicos', m: (r) => r.startsWith('#/admin/servicos') };
+  return { abas: [inicio, painel, fichas, vol], mais: [acomp, rel, srv, guia, sair], todos: [inicio, painel, fichas, vol, acomp, rel, srv, guia, sair] };
 }
+function renderTopo() {
+  document.getElementById('abas')?.remove();
+  const logo = '<a class="logo" href="#/"><img src="icon.svg" alt="" width="34" height="34"><span>Semáforo Financeiro</span></a>';
+  if (!S.session) { $topo.innerHTML = logo; return; }
+  const r = location.hash || '#/';
+  const menu = itensMenu();
+  const todos = menu.todos || menu.abas;
+  $topo.innerHTML = `${logo}<nav class="navtop">${todos.map((x) => `<a href="${x.h}" class="${x.m(r) ? 'ativo' : ''}">${ico(x.i)}<span>${x.t}</span></a>`).join('')}</nav>`;
+  const maisAtivo = menu.mais.some((x) => x.m(r));
+  const abas = document.createElement('nav');
+  abas.id = 'abas'; abas.className = 'abas'; abas.setAttribute('aria-label', 'Menu');
+  abas.innerHTML = menu.abas.map((x) => `<a href="${x.h}" class="${x.m(r) ? 'ativo' : ''}"><span class="ico">${ico(x.i)}</span>${x.t}</a>`).join('')
+    + (menu.mais.length ? `<button type="button" class="${maisAtivo ? 'ativo' : ''}" id="btnmais"><span class="ico">${ico('mais')}</span>Mais</button>` : '');
+  document.body.appendChild(abas);
+  const bm = document.getElementById('btnmais');
+  if (bm) bm.onclick = () => {
+    const f = modal(`<h2>Mais opções</h2><div class="mais-lista">${menu.mais.map((x) => `<a href="${x.h}" class="${x.m(r) ? 'ativo' : ''}">${ico(x.i)}<span>${x.t}</span></a>`).join('')}</div><div class="acoes"><button class="btn sec" data-fechar>Fechar</button></div>`);
+    f.querySelectorAll('.mais-lista a').forEach((a) => a.addEventListener('click', () => f.remove()));
+  };
+}
+
 
 // ---------- autenticação ----------
 async function carregarPerfil() {
@@ -851,6 +891,7 @@ async function rota() {
   const p = path.split('/').filter(Boolean);
   if (p[0] !== 'ficha') { F = null; document.getElementById('fab')?.remove(); }
   renderTopo();
+  document.body.classList.toggle('em-ficha', p[0] === 'ficha');
   window.scrollTo(0, 0);
   if (p[0] === 'nova-senha') return viewNovaSenha();
   if (!S.session) {
@@ -893,7 +934,7 @@ function olhoSenha(root = document) {
 new MutationObserver(() => olhoSenha()).observe(document.body, { childList: true, subtree: true });
 
 // atualização automática: se o site tiver versão nova, recarrega sem usar a cópia antiga guardada no aparelho
-const VERSAO = '11';
+const VERSAO = '12';
 fetch('versao.txt?' + Date.now(), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).then((v) => {
   v = (v || '').trim();
   if (!v || v === VERSAO) return;
