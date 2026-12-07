@@ -703,7 +703,7 @@ async function viewVoluntarios() {
       if (e1) throw e1;
       if (admin) { const { error: e2 } = await sb.from('user_roles').insert({ user_id: data.user.id, role: 'admin' }); if (e2) throw e2; }
       const link = location.origin + location.pathname;
-      const msg = `Olá, ${nome}! Seu acesso ao app Semáforo Financeiro (Conta Delas) está pronto.\nEndereço: ${link}\nE-mail: ${email}\nSenha provisória: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
+      const msg = `Olá, ${nome}! Seu acesso ao app Semáforo Financeiro está pronto.\nEndereço: ${link}\nE-mail: ${email}\nSenha provisória: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
       await viewVoluntarios();
       modal(`<h2>Cadastro feito!</h2><p>Envie estes dados para ${esc(nome)}:</p><textarea id="msgcad" style="min-height:160px">${esc(msg)}</textarea><div class="acoes"><button class="btn" id="copiar">Copiar mensagem</button><button class="btn sec" data-fechar>Fechar</button></div>`, (f) => { f.querySelector('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada.'); } catch (x) { f.querySelector('#msgcad').select(); } }; });
     } catch (err) { erro(err); btn.disabled = false; btn.textContent = 'Cadastrar'; }
@@ -716,7 +716,7 @@ async function viewVoluntarios() {
       if (senha.length < 6) { toast('A senha precisa ter pelo menos 6 caracteres.'); return; }
       const { error } = await sb.rpc('admin_definir_senha', { _uid: uid, _senha: senha });
       if (error) return erro(error);
-      const msg = `Olá, ${nome}! Sua senha do app Semáforo Financeiro (Conta Delas) foi trocada.\nEndereço: ${location.origin + location.pathname}\nE-mail: ${email}\nNova senha: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
+      const msg = `Olá, ${nome}! Sua senha do app Semáforo Financeiro foi trocada.\nEndereço: ${location.origin + location.pathname}\nE-mail: ${email}\nNova senha: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
       f.querySelector('.modal').innerHTML = `<h2>Senha trocada!</h2><p>Envie para ${esc(nome)}:</p><textarea id="msgns" style="min-height:160px">${esc(msg)}</textarea><div class="acoes"><button class="btn" id="cpns">Copiar mensagem</button><button class="btn sec" id="fchns">Fechar</button></div>`;
       f.querySelector('#cpns').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada.'); } catch (x) { f.querySelector('#msgns').select(); } };
       f.querySelector('#fchns').onclick = () => f.remove();
