@@ -174,9 +174,14 @@ grant select, insert, update on public.configuracoes to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 grant execute on function public.has_role(uuid, public.app_role), public.is_ativo(uuid), public.meus_atendimentos(), public.resumo_voluntarios() to authenticated;
 
--- ========== Tela de login: saber se já existe administrador (esconde o "Criar conta") ==========
-create or replace function public.existe_admin()
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.user_roles where role = 'admin')
-$$;
-grant execute on function public.existe_admin() to anon, authenticated;
+-- ========== Coordenação define nova senha de um voluntário (o e-mail padrão do Supabase não chega aos voluntários) ==========
+create or replace function public.admin_definir_senha(_uid uuid, _senha text)
+returns void language plpgsql security definer set search_path = public, extensions, auth as $$
+begin
+  if not public.has_role(auth.uid(), 'admin') then raise exception 'Apenas a coordenação pode definir senhas'; end if;
+  if length(coalesce(_senha, '')) < 6 then raise exception 'A senha precisa ter pelo menos 6 caracteres'; end if;
+  update auth.users set encrypted_password = extensions.crypt(_senha, extensions.gen_salt('bf')), updated_at = now() where id = _uid;
+  if not found then raise exception 'Usuário não encontrado'; end if;
+end $$;
+revoke execute on function public.admin_definir_senha(uuid, text) from public, anon;
+grant execute on function public.admin_definir_senha(uuid, text) to authenticated;

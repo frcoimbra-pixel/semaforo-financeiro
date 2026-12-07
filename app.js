@@ -112,7 +112,7 @@ function viewLogin(modo = 'entrar') {
 }
 
 function viewEsqueci() {
-  $app.innerHTML = `<div class="card" style="max-width:460px;margin:30px auto"><h1>Recuperar senha</h1>
+  $app.innerHTML = `<div class="card" style="max-width:460px;margin:30px auto"><h1>Recuperar senha</h1><p class="aviso"><b>Voluntário(a):</b> peça uma senha nova à coordenação da ação. Ela troca na hora, pelo app.</p><p class="muted">Coordenação: informe o seu e-mail para receber um link de troca de senha. O e-mail vem do Supabase, o serviço de login usado pelo app.</p>
   <form id="f"><label class="campo"><span>E-mail</span><input type="email" name="email" required></label>
   <div class="acoes"><button class="btn">Enviar link</button><a class="btn sec" href="#/login">Voltar</a></div></form><div id="msg"></div></div>`;
   document.getElementById('f').onsubmit = async (e) => {
@@ -686,7 +686,8 @@ async function viewVoluntarios() {
   <div class="card lista">${lst.map((p) => { const meus = todos.filter((a) => a.voluntario_id === p.id && !a.treino); const adm = p.roles.includes('admin'); return `<div class="item"><div class="grow"><b>${esc(p.nome || '(sem nome)')}</b> ${adm ? '<span class="tag">admin</span>' : ''} ${p.ativo ? '' : '<span class="pilula vermelho">pendente</span>'}<br><span class="muted">${esc(p.email || '')} ${p.telefone ? '· ' + esc(p.telefone) : ''} · ${meus.length} atendimento(s): ${['vermelho', 'amarelo', 'verde'].map((c) => meus.filter((a) => a.cor === c).length + ' ' + c).join(', ')}</span></div>
   <a class="btn sec peq" href="#/admin/atendimentos?v=${p.id}">Atendimentos</a>
   ${p.id === S.session.user.id ? '' : `<button class="btn peq ${p.ativo ? 'sec' : ''}" data-ativo="${p.id}" data-v="${!p.ativo}">${p.ativo ? 'Desativar' : 'Liberar acesso'}</button>
-  <button class="btn sec peq" data-admin="${p.id}" data-v="${!adm}">${adm ? 'Tirar admin' : 'Tornar admin'}</button>`}</div>`; }).join('')}</div>`;
+  <button class="btn sec peq" data-admin="${p.id}" data-v="${!adm}">${adm ? 'Tirar admin' : 'Tornar admin'}</button>
+  <button class="btn sec peq" data-senha="${p.id}" data-nome="${esc(p.nome || p.email || '')}" data-email="${esc(p.email || '')}">Nova senha</button>`}</div>`; }).join('')}</div>`;
   document.getElementById('fnovo').onsubmit = async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
@@ -707,6 +708,20 @@ async function viewVoluntarios() {
       modal(`<h2>Cadastro feito!</h2><p>Envie estes dados para ${esc(nome)}:</p><textarea id="msgcad" style="min-height:160px">${esc(msg)}</textarea><div class="acoes"><button class="btn" id="copiar">Copiar mensagem</button><button class="btn sec" data-fechar>Fechar</button></div>`, (f) => { f.querySelector('#copiar').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada.'); } catch (x) { f.querySelector('#msgcad').select(); } }; });
     } catch (err) { erro(err); btn.disabled = false; btn.textContent = 'Cadastrar'; }
   };
+  $app.querySelectorAll('[data-senha]').forEach((b) => b.onclick = () => {
+    const uid = b.dataset.senha, nome = b.dataset.nome, email = b.dataset.email;
+    const f = modal(`<h2>Nova senha para ${esc(nome)}</h2><p class="muted">A senha atual deixa de valer. Mande a nova para a pessoa e peça para ela trocar depois de entrar.</p><label class="campo"><span>Nova senha provisória</span><input type="text" id="ns" minlength="6" value="${senhaProvisoria()}"></label><div class="acoes"><button class="btn" id="okns">Definir senha</button><button class="btn sec" data-fechar>Cancelar</button></div>`);
+    f.querySelector('#okns').onclick = async () => {
+      const senha = f.querySelector('#ns').value.trim();
+      if (senha.length < 6) { toast('A senha precisa ter pelo menos 6 caracteres.'); return; }
+      const { error } = await sb.rpc('admin_definir_senha', { _uid: uid, _senha: senha });
+      if (error) return erro(error);
+      const msg = `Olá, ${nome}! Sua senha do app Semáforo Financeiro (Conta Delas) foi trocada.\nEndereço: ${location.origin + location.pathname}\nE-mail: ${email}\nNova senha: ${senha}\nDepois de entrar, toque em "Trocar minha senha".`;
+      f.querySelector('.modal').innerHTML = `<h2>Senha trocada!</h2><p>Envie para ${esc(nome)}:</p><textarea id="msgns" style="min-height:160px">${esc(msg)}</textarea><div class="acoes"><button class="btn" id="cpns">Copiar mensagem</button><button class="btn sec" id="fchns">Fechar</button></div>`;
+      f.querySelector('#cpns').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('Mensagem copiada.'); } catch (x) { f.querySelector('#msgns').select(); } };
+      f.querySelector('#fchns').onclick = () => f.remove();
+    };
+  });
   $app.querySelectorAll('[data-ativo]').forEach((b) => b.onclick = async () => { const { error } = await sb.from('profiles').update({ ativo: b.dataset.v === 'true' }).eq('id', b.dataset.ativo); if (error) return erro(error); viewVoluntarios(); });
   $app.querySelectorAll('[data-admin]').forEach((b) => b.onclick = async () => {
     const uid = b.dataset.admin; const tornar = b.dataset.v === 'true';
@@ -811,6 +826,19 @@ async function rota() {
   }
   return viewInicio();
 }
+
+// botão Mostrar/Ocultar em todo campo de senha
+function olhoSenha(root = document) {
+  root.querySelectorAll('input[type=password]:not([data-olho])').forEach((inp) => {
+    inp.dataset.olho = '1';
+    const w = document.createElement('div'); w.className = 'senha-wrap';
+    inp.parentNode.insertBefore(w, inp); w.appendChild(inp);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'olho'; b.textContent = 'Mostrar'; b.setAttribute('aria-label', 'Mostrar senha');
+    b.onclick = () => { const ver = inp.type === 'password'; inp.type = ver ? 'text' : 'password'; b.textContent = ver ? 'Ocultar' : 'Mostrar'; b.setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha'); };
+    w.appendChild(b);
+  });
+}
+new MutationObserver(() => olhoSenha()).observe(document.body, { childList: true, subtree: true });
 
 window.addEventListener('hashchange', rota);
 let iniciado = false;
